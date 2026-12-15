@@ -1,62 +1,85 @@
 # Auto Download from GitHub
 
-## English
+A lightweight Rust CLI tool for downloading files from GitHub (and other websites) with automatic filename detection.
 
-A small command-line program that downloads a file from a URL and saves it in
-the current working directory.
+## Features
 
-### Requirements
+- **Interactive URL input** - Prompts for the download URL
+- **Smart filename detection** - Automatically determines the filename from:
+  - `Content-Disposition` header (including RFC 5987 encoded filenames)
+  - URL path segments
+  - `Content-Type` header for extension fallback
+- **HTML handling** - Correctly assigns `.html` extension for HTML content
+- **Safe filename sanitization** - Strips path traversal, control characters, and invalid names
+- **Percent-decoding** - Handles URL-encoded filenames
+- **Zero-config** - No configuration files needed
 
-- Rust toolchain with Cargo
-
-### Run
+## Installation
 
 ```bash
-cargo run
+cargo build --release
+# Binary at target/release/auto_download_from_github
 ```
 
-Enter a URL when prompted. The program saves the response using the filename
-provided by the server (`Content-Disposition`) when available; otherwise, it
-uses the filename from the URL. If neither provides a usable name, it uses
-`download`.
+Or install directly:
 
-The program preserves a file extension from the name or URL. HTML responses
-are saved with the `.html` extension. If a file has no extension, PDF and ZIP
-content types are used to choose one; other unknown types use `.bin`.
-Downloaded files are written to the directory from which the program is run.
+```bash
+cargo install --path .
+```
 
-### Tests
+## Usage
+
+```bash
+auto_download_from_github
+```
+
+The program will prompt:
+```
+Enter the GitHub URL to download from or another site:
+```
+
+Enter any HTTP/HTTPS URL. The file will be downloaded to the current working directory with the detected filename.
+
+## How Filename Detection Works
+
+The tool follows this priority order:
+
+1. **`Content-Disposition: attachment; filename="..."`** - Standard filename parameter
+2. **`Content-Disposition: attachment; filename*=UTF-8''...`** - RFC 5987 encoded filename (supports Unicode)
+3. **URL path** - Last segment of the URL path, percent-decoded
+4. **Default** - "download" with extension from Content-Type
+
+### Extension Resolution
+
+- If the detected filename has no extension, one is added based on:
+  - `Content-Type: text/html` → `.html`
+  - `Content-Type: application/pdf` → `.pdf`
+  - `Content-Type: application/zip` → `.zip`
+  - URL path extension (e.g., `.zip` in `.../archive.zip`)
+  - Default → `.bin`
+
+- If `Content-Type` is `text/html` but the filename has a different extension, it's corrected to `.html`
+
+## Safety
+
+- **Path traversal protection** - Filenames with `/`, `\`, `..`, or `.` are rejected
+- **Control character rejection** - Filenames containing control characters are rejected
+- **Empty filename fallback** - Falls back to "download" if no valid filename found
+
+## Testing
 
 ```bash
 cargo test
 ```
 
-## Русский
+## Dependencies
 
-Небольшая консольная программа для загрузки файла по URL и сохранения его в
-текущую рабочую папку.
+| Crate | Purpose |
+|-------|---------|
+| `tokio` | Async runtime |
+| `reqwest` | HTTP client |
+| `inquire` | Interactive terminal prompt |
 
-### Требования
+## License
 
-- Rust и Cargo
-
-### Запуск
-
-```bash
-cargo run
-```
-
-Введите URL после появления запроса. Программа сохраняет ответ под именем,
-указанным сервером в `Content-Disposition`, если оно есть; иначе используется
-имя из URL. Если подходящее имя отсутствует, файл будет назван `download`.
-
-Расширение берётся из имени файла или URL. HTML-страницы сохраняются с
-расширением `.html`. Если расширения нет, для PDF и ZIP оно определяется по
-типу содержимого; для остальных неизвестных типов используется `.bin`.
-Загруженный файл сохраняется в папку, из которой запущена программа.
-
-### Тесты
-
-```bash
-cargo test
-```
+MIT
